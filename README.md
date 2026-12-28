@@ -82,6 +82,10 @@ Every answer of Danbooru and e621 is saved in `cache/tag_cache.json`, so a tag i
 
 An answer with 0 posts (on Danbooru or on e621) is shown in the table but not kept in the cache, so that site is asked again every time (a tag that appears there later is found at once). The answer of the other site stays in the cache if it has posts. Failed questions (no internet, site down) are asked again, too.
 
+## Update if the search bar is missing
+
+Versions before 2026-12-28 hid the bar with search, sort and refresh on **all** Extra Networks tabs (Lora, Checkpoints and so on). Update the extension (`git pull` in its folder) and restart the WebUI.
+
 ## Install
 
 Go to the `extensions` folder of the WebUI and run:

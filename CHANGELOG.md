@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Fixed
+- The bar with search, sort and refresh is shown again on all Extra Networks tabs (Lora, Checkpoints and so on). The WebUI waits until every tab has a search field, so the tab "Prompt Analyzer" now has a hidden one.
+
 ### Added
 - Button "Save tags" next to "Stop" (active when no check runs and a table has a row): saves both tag tables as two CSV files (semicolon) into the folder `saved_tags`, named after the checkpoint, date and time.
 - Setting "Folder for 'Save tags'" (full path, or relative to the extension folder; `~` and `%NAME%` variables work).

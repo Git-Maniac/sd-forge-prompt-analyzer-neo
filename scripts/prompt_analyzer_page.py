@@ -420,7 +420,9 @@ class PromptAnalyzerPage(ui_extra_networks.ExtraNetworksPage):
 
     # no cards: the tab shows only the content of PromptAnalyzerEditor
     def create_html(self, tabname, *, empty=False):
-        return ""
+        # This hidden field must exist: the WebUI (javascript/extraNetworks.js) waits until EVERY tab has a search field.
+        # Without it, the search and sort bar never appears on the other tabs (Lora, Checkpoints, Prompts).
+        return f'<input id="{tabname}_{self.extra_networks_tabname}_extra_search" type="hidden">'
 
     def create_user_metadata_editor(self, ui, tabname):
         return PromptAnalyzerEditor(ui, tabname, self)
