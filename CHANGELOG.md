@@ -5,9 +5,6 @@
 ### Changed
 - "Prompt Analyzer" is now a tab of the main menu (in front of "Settings"), no longer a tab of the Extra Networks area. It has its own boxes for the prompt and the negative prompt; "From txt2img" and "From img2img" copy the texts into them. The two prompts are not saved with the defaults (Settings -> Defaults).
 
-### Fixed
-- The bar with search, sort and refresh is shown again on all Extra Networks tabs (Lora, Checkpoints and so on). The WebUI waits until every one of these tabs has a search field, which the tab "Prompt Analyzer" did not have.
-
 ### Added
 - Button "Save tags" next to "Stop" (active when no check runs and a table has a row): saves both tag tables as two CSV files (semicolon) into the folder `saved_tags`, named after the checkpoint, date and time.
 - Setting "Folder for 'Save tags'" (full path, or relative to the extension folder; `~` and `%NAME%` variables work).
