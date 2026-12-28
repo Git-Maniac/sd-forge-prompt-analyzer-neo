@@ -1,8 +1,7 @@
-# The "Prompt Analyzer" tab in the Extra Networks area of txt2img and img2img
-# (next to Textual Inversion, Lora, Checkpoints, ... and "Prompts" of sd-forge-prompt-save-neo-v2).
+# The "Prompt Analyzer" tab in the main menu (in front of "Settings").
 #
-# It reads the prompt and the negative prompt from the boxes of the page when a button is clicked,
-# so the text you see in the boxes is the text that is measured (also if it is not generated yet).
+# It has its own boxes for the prompt and the negative prompt. The buttons "From txt2img" and "From img2img"
+# copy the text of these pages into them. The text you see in the boxes of the tab is the text that is measured.
 #
 #   - "Check tags"    looks up every tag on Danbooru and e621 and shows the number of posts
 #   - "Save tags"    saves both tag tables as CSV files
@@ -19,8 +18,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 import gradio as gr
 from prompt_analyzer_lib import prompt_draw, save_tags, tag_lookup
 
-from modules import script_callbacks, shared, ui_extra_networks
-from modules.ui_extra_networks_user_metadata import UserMetadataEditor
+from modules import script_callbacks, shared
 
 TAG_HEADERS = tag_lookup.ROW_HEADERS
 # the column "Wiki" holds links, so it is Markdown
@@ -322,7 +320,7 @@ prompt_boxes = {}
 
 
 # Forge calls this for every box it creates: the ones we need are kept.
-# (The page makes the prompt boxes before it makes the Extra Networks tabs, so they are there in time.)
+# (The txt2img and img2img pages are made before the tabs of extensions, so the boxes are there in time.)
 def on_after_component(component, **kwargs):
     elem_id = kwargs.get("elem_id")
     if elem_id in WATCHED_IDS:
@@ -332,21 +330,34 @@ def on_after_component(component, **kwargs):
 script_callbacks.on_after_component(on_after_component)
 
 
+# Button "From txt2img" / "From img2img": gives the two texts unchanged to the boxes of this tab
+def copy_prompts(prompt, negative):
+    return prompt, negative
+
+
 # ---------------------------------------------------------------------------
 # The tab
 # ---------------------------------------------------------------------------
 
-# Forge makes the content of an Extra Networks tab with this "editor" class (its create_ui runs inside the tab).
-# We use it to build our own page. The cards and the edit dialog of the normal tabs are not needed.
-class PromptAnalyzerEditor(UserMetadataEditor):
-    def create_ui(self):
-        # the boxes of this page ("txt2img" or "img2img"); if one is missing (should not happen), the tab has its own box
-        prompt_box = prompt_boxes.get(f"{self.tabname}_prompt")
-        negative_box = prompt_boxes.get(f"{self.tabname}_neg_prompt")
-        if prompt_box is None:
-            prompt_box = gr.Textbox(label="Prompt", lines=4)
-        if negative_box is None:
-            negative_box = gr.Textbox(label="Negative prompt", lines=2)
+# Forge calls this once, after the txt2img and img2img pages are made (so their prompt boxes are known).
+# It builds the tab. Forge puts the tabs of extensions in front of the tab "Settings".
+def on_ui_tabs():
+    with gr.Blocks(analytics_enabled=False) as analyzer_tab:
+        # The tab has its own boxes, because the boxes of txt2img and img2img are not visible here.
+        prompt_box = gr.Textbox(label="Prompt", lines=4, elem_id="prompt_analyzer_prompt")
+        negative_box = gr.Textbox(label="Negative prompt", lines=2, elem_id="prompt_analyzer_neg_prompt")
+        # the two prompts are not part of the defaults (Settings > Defaults), so the WebUI never writes them into ui-config.json
+        prompt_box.do_not_save_to_config = True
+        negative_box.do_not_save_to_config = True
+
+        # one button for each page: it copies the prompt and the negative prompt of that page into the boxes above
+        with gr.Row():
+            for page in ["txt2img", "img2img"]:
+                source_boxes = [prompt_boxes.get(f"{page}_prompt"), prompt_boxes.get(f"{page}_neg_prompt")]
+                if None in source_boxes:  # should not happen; without the boxes there is nothing to copy
+                    continue
+                copy_button = gr.Button(f"From {page}")
+                copy_button.click(copy_prompts, inputs=source_boxes, outputs=[prompt_box, negative_box], show_progress="hidden")
 
         with gr.Row():
             check_button = gr.Button("Check tags", variant="primary")
@@ -394,42 +405,8 @@ class PromptAnalyzerEditor(UserMetadataEditor):
         # (a stopped check does not reach its last answer, so "Stop" sets the three buttons itself)
         stop_button.click(stop_clicked, inputs=[prompt_tag_table, negative_tag_table], outputs=[check_button, stop_button, save_button], cancels=[check_event], queue=False)
 
-    # Forge calls this with the gallery; the tab has nothing to connect to it
-    def setup_ui(self, gallery):
-        pass
+    # (content, title of the tab, id)
+    return [(analyzer_tab, "Prompt Analyzer", "prompt_analyzer")]
 
 
-# The page itself. It has no cards, so most functions are empty.
-class PromptAnalyzerPage(ui_extra_networks.ExtraNetworksPage):
-    def __init__(self):
-        super().__init__("Prompt Analyzer")
-
-        # Show the prompt and the negative prompt box at the top of this tab, like the tab "Prompts" does.
-        # (Forge moves the two boxes into the tab when it is opened. This works with the compact prompt layout.)
-        self.allow_prompt = True
-        self.allow_negative_prompt = True
-
-    def refresh(self):
-        pass
-
-    def list_items(self):
-        return []
-
-    def allowed_directories_for_previews(self):
-        return []
-
-    # no cards: the tab shows only the content of PromptAnalyzerEditor
-    def create_html(self, tabname, *, empty=False):
-        # This hidden field must exist: the WebUI (javascript/extraNetworks.js) waits until EVERY tab has a search field.
-        # Without it, the search and sort bar never appears on the other tabs (Lora, Checkpoints, Prompts).
-        return f'<input id="{tabname}_{self.extra_networks_tabname}_extra_search" type="hidden">'
-
-    def create_user_metadata_editor(self, ui, tabname):
-        return PromptAnalyzerEditor(ui, tabname, self)
-
-
-def on_before_ui():
-    ui_extra_networks.register_page(PromptAnalyzerPage())
-
-
-script_callbacks.on_before_ui(on_before_ui)
+script_callbacks.on_ui_tabs(on_ui_tabs)

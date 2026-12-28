@@ -2,7 +2,7 @@
 
 An extension for [sd-webui-forge-neo](https://github.com/Haoming02/sd-webui-forge-classic). It works alone, no other extension is needed.
 
-It adds a **Prompt Analyzer** tab to the Extra Networks area of the txt2img and img2img pages (next to Lora, Checkpoints and so on). It reads the prompt and the negative prompt from the boxes of the page when you click the button, and helps to tune prompts for Pony XL and Illustrious XL:
+It adds a **Prompt Analyzer** tab to the main menu of the WebUI (in front of **Settings**). It reads a prompt and a negative prompt when you click the button, and helps to tune prompts for Pony XL and Illustrious XL:
 
 - **Check tags**: looks up every tag of the prompt and the negative prompt on Danbooru and e621 and shows the number of posts, aliases and tags that are not known. Only tag names are sent. Pony only tags (`score_*`, `source_*`, `rating_*`) are not on these sites and are marked. The rows are colored (green, yellow, red) and sorted from the most posts to the fewest (Pony only tags always come last, after the unknown tags with 0 posts).
 - **Save tags**: saves both tag tables as CSV files.
@@ -10,7 +10,7 @@ It adds a **Prompt Analyzer** tab to the Extra Networks area of the txt2img and 
 ## How to use
 
 1. Write the prompt and the negative prompt in txt2img or img2img as usual.
-2. Open the tab **Prompt Analyzer** in the Extra Networks area. The prompt and the negative prompt boxes are shown at the top of the tab (this works with the compact prompt layout of the WebUI). The tab reads the text of these boxes, also if it is not generated yet.
+2. Open the tab **Prompt Analyzer** and click **From txt2img** or **From img2img**: the two texts are copied into the boxes of the tab. You can also type or paste a text there. Changes in these boxes do not change txt2img or img2img. The two boxes are not saved with the defaults (**Settings -> Defaults**).
 3. Click **Check tags**. An orange bar shows "Checked x of y tags" while the tags are looked up, then "Checked x of y pairs" for the column "Posts with previous tag". **Check tags** can not be clicked while a check runs. **Stop** (only active while a check runs) ends a running check (the answers so far stay in the tables and are saved to the cache).
 4. **Sort tags by** (Danbooru posts or e621 posts) sorts the tables again, without a new look up.
 5. **Save tags** (next to **Stop**; it can be clicked when no check runs and one of the tables has a row) saves both tables as two CSV files into the folder `saved_tags` of the extension (or the folder set in the settings), see below.
