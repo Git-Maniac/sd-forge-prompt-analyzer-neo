@@ -483,7 +483,14 @@ def look_up_on_site(site, tag):
 
     try:
         item = get_tag_info(site, tag)
-        if item is not None:
+
+        # An old name can be replaced by another tag (an "alias"). Danbooru still has such a name as a tag with 0 posts,
+        # so a tag without posts is asked for its alias too, not only a tag that is missing.
+        alias = None
+        if item is None or int(item.get("post_count", 0)) == 0:
+            alias = get_alias(site, tag)
+
+        if item is not None and not alias:
             result["found"] = True
             result["posts"] = int(item.get("post_count", 0))
             result["category"] = CATEGORY_NAMES[site].get(item.get("category"), "")
@@ -507,8 +514,7 @@ def look_up_on_site(site, tag):
                 result["reverse_aliases"] = try_extra(get_reverse_aliases, [], site, tag)
             return result
 
-        # not a tag on this site: maybe the site replaces it by another one
-        alias = get_alias(site, tag)
+        # the site replaces this tag by another one: its posts count
         if alias:
             result["alias"] = alias
             result["alias_posts"] = get_post_count(site, alias) or 0

@@ -48,6 +48,7 @@
 - The tag tables: a column is only as wide as its content (`style.css`), an almost empty column like "Suggestions" is not wide any more.
 
 ### Fixed
+- An old tag name that Danbooru still has as a tag with 0 posts (like `large_breast` or `1girls`) showed 0 posts and no alias. Now the column "Aliases" and the posts of the new tag are shown.
 - Column "Category" was empty for e621 tags of the category `contributor` (for example 3D modelers).
 - "Sort tags by" gave an `IndexError` when a table was empty.
 - Column "Related tags" showed `e621: []` for a tag without related tags (e621 gives the text `[]` for it, which was read as a tag name).

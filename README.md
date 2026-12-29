@@ -11,7 +11,7 @@ It adds a **Prompt Analyzer** tab to the main menu of the WebUI (in front of **S
 
 1. Write the prompt and the negative prompt in txt2img or img2img as usual.
 2. Open the tab **Prompt Analyzer** and click **From txt2img** or **From img2img**: the two texts are copied into the boxes of the tab. You can also type or paste a text there. Changes in these boxes do not change txt2img or img2img. The two boxes are not saved with the defaults (**Settings -> Defaults**).
-3. Click **Check tags**. The first time (and when it is too old) the e621 tag list is downloaded before the check, see [e621 tag list](#e621-tag-list). An orange bar shows "Checked x of y tags" while the tags are looked up, then "Checked x of y pairs" for the column "Posts with previous tag". **Check tags** can not be clicked while a check runs. **Stop** (only active while a check runs) ends a running check (the answers so far stay in the tables and are saved to the cache).
+3. Click **Check tags**. The first time (and when it is too old) the e621 tag list is downloaded before the check, see [e621 tag list](#e621-tag-list). An orange bar shows "Checked x of y tags" while the tags are looked up, then "Checked x of y pairs" for the column "Posts with previous tag". **Check tags** can not be clicked while a check runs. **Stop** (only active while a check runs) ends a running check (the answers so far stay in the tables and are saved to the cache). It also ends a running download of the e621 tag list; the next **Check tags** starts it again.
 4. **Sort tags by** (Danbooru posts or e621 posts) sorts the tables again, without a new look up.
 5. **Save tags** (next to **Stop**; it can be clicked when no check runs and one of the tables has a row) saves both tables as two CSV files into the folder `saved_tags` of the extension (or the folder set in the settings), see below.
 
@@ -24,12 +24,12 @@ One table for the prompt and one for the negative prompt. Every tag that can app
 | Tag | the tag, written like on Danbooru (`long_hair`) |
 | Danbooru posts / e621 posts | the number of posts of the tag, or of the tag that replaces it (alias) |
 | Category | `general`, `artist`, `copyright`, `character` or `meta` (e621 also `contributor`, `species`, `invalid`, `lore`). If the two sites differ, both are named. A tag of the category `artist` or `character` makes the model draw that artist or character. |
-| Aliases | the tag that replaces this tag, if the site has no tag of this name but an alias (`1girls` is replaced by `1girl`). The posts of this tag are in the columns "Danbooru posts" and "e621 posts" |
+| Aliases | the tag that replaces this tag, if the site has no posts under this name but an alias (e621 replaces `drill_hair` by `drill_curls`). The posts of this tag are in the columns "Danbooru posts" and "e621 posts" |
 | Reverse aliases | other spellings that lead to this tag (`1girls` leads to `1girl`) |
 | Implies | tags that are added automatically with this tag (for example `cat_ears` implies `animal_ears`) |
 | Related tags | tags that often come with it (Danbooru: normal tags with the best match, only if the similarity is high enough; e621: the list of the site). Related tags that have very many posts themselves (like `female`) are left out. Not shown for meta tags like `highres` and for tags with very many posts (like `solo`), because their related tags are only the most common tags of the whole site. The limits are settings, see below. |
 | Posts with previous tag | how many posts have this tag **and** the tag before it in the prompt together, for example `cat_ears: Danbooru 91,903; e621 0`. It shows if two tags are used together at all. `too many to count` means the site can not count a very common pair, `123+` means the site only counts up to a limit. Only asked on a site that has both tags. Can be switched off in the settings. |
-| Suggestions | only for a tag with no posts on both sites: similar tags that exist, with their posts (finds typos like `large_breast`) |
+| Suggestions | only for a tag with no posts on both sites: similar tags that exist, with their posts (for the typo `long_hai` it finds `long_hair`) |
 | Deprecated | the site that says the tag should not be used any more: `Danbooru` (or `e621`, or both; at the moment only Danbooru has such a flag). It is a flag set by Danbooru users, not calculated here; the reason is on the wiki page of the tag (for example `eyebrows`: most characters have eyebrows, so use a more exact tag like `raised_eyebrows`). Such a tag can still have many posts and work in a model |
 | Wiki | links to the wiki page of the tag on the sites that have it (the explanation of the tag) |
 | Note | `not found`, `NOT KNOWN on both sites` (0 posts on both sites), `error (no answer)`, `looks like a sentence`, or the hint for a Pony only tag |
@@ -43,7 +43,7 @@ One table for the prompt and one for the negative prompt. Every tag that can app
 | Red | no posts on both sites |
 | none | Pony only tags and failed look ups (they say nothing about the tag) |
 
-A tag with many posts is a tag the model knows well. A tag with few or no posts is a guess. Several tags are looked up at the same time and a row appears as soon as its tag is done (the pairs come after all tags). Every tag that exists needs a few more questions (implications, related tags, reverse aliases, the pair), so a check takes a while. The sites allow only a few requests per second (e621 about 2), so the extension keeps a pause between the requests to a site. Most answers about e621 come from the [e621 tag list](#e621-tag-list), without a request. Saved answers of an older version are asked again once.
+A tag with many posts is a tag the model knows well. A tag with few or no posts is a guess. Several tags are looked up at the same time and a row appears as soon as its tag is done (the pairs come after all tags). A tag that exists needs several questions on Danbooru (implications, related tags, reverse aliases) and one for the pair on each site, so a check takes a while. The sites allow only a few requests per second (e621 about 2), so the extension keeps a pause between the requests to a site. Most answers about e621 come from the [e621 tag list](#e621-tag-list), without a request. Saved answers of an older version are asked again once.
 
 **What is read from the prompt:**
 
@@ -64,7 +64,7 @@ All settings are in **Settings -> Prompt Analyzer**:
 - **Danbooru URL** and **e621 URL**: the addresses of the two sites (defaults `https://danbooru.donmai.us` and `https://e621.net`). Only the address of the site is needed, the extension adds the rest by itself. An empty address or one without `http://` or `https://` uses the default. Saved answers are kept per site name, not per address: after you change an address, use **Reset Tag Cache** if the new site gives other numbers. With another **e621 URL** the e621 tag list is not used and not downloaded, everything is asked at that address.
 - **Folder for "Save tags"**: default is `saved_tags`, which is the folder `saved_tags` of the extension. A full path (like `D:\lists`) is used as it is, a relative path (also with `\` or `/` at the start) starts at the extension folder, an empty field means the default. `~` at the start means your user folder (`~\lists`), and Windows variables like `%USERPROFILE%` are replaced (a variable that does not exist stays as it is). The folder is made if it does not exist. Git ignores `saved_tags` and all `*.csv` files of the extension.
 - **Tag cache expires after (days, 0 = never)**: default 30. With 0 an answer never gets too old. The same number of days counts for the e621 tag list.
-- **Ask e621 for implications and reverse aliases**: default on. Only used if the e621 tag list is not used (the download failed, or another **e621 URL**): with the list these two columns cost no request and are always filled. Without the list they are 2 of the 3 requests per tag; switch off to check faster, the two columns then only have the Danbooru values. A tag saved without them gets them when its cache entry is asked again (or after **Reset Tag Cache**).
+- **Ask e621 for implications and reverse aliases**: default on. Only used if the e621 tag list is not used (the download failed, or another **e621 URL**): with the list these two columns cost no request and are always filled. Without the list they are 2 of the 3 or 4 e621 requests per tag; switch off to check faster, the two columns then only have the Danbooru values. A tag saved without them gets them when its cache entry is asked again (or after **Reset Tag Cache**).
 - **Look up "Posts with previous tag"**: default on. Switch off to save 1 or 2 requests per tag (Danbooru is slow at counting pairs). The column stays empty.
 - **Limits of the table** (they only cut the lists when they are shown, so a change works at the next **Check tags** without new questions):
     - **Longest tag (words)**: default 5 (up to 10). A longer text gets the note `looks like a sentence`.
@@ -78,9 +78,9 @@ All settings are in **Settings -> Prompt Analyzer**:
 
 ## Tag cache
 
-Every answer of Danbooru and e621 is saved in `cache/tag_cache.json`, so a tag is asked only once. Each saved answer has its own time and is asked again when it is older than the days set in the settings.
+Every answer of Danbooru and e621 (also an answer from the e621 tag list, and the pairs) is saved in `cache/tag_cache.json`, so a tag is asked only once. Each saved answer has its own time and is asked again when it is older than the days set in the settings. The e621 tag list is in the same folder and has its own age.
 
-An answer with 0 posts (on Danbooru or on e621) is shown in the table but not kept in the cache, so that site is asked again every time (a tag that appears there later is found at once). The answer of the other site stays in the cache if it has posts. Failed questions (no internet, site down) are asked again, too.
+An answer with 0 posts (on Danbooru or on e621) is shown in the table but not kept in the cache, so it is looked up again every time: on Danbooru with a new question (a tag that appears there later is found at once), on e621 in the tag list (a new tag is found after the next download of the list). The answer of the other site stays in the cache if it has posts. Failed questions (no internet, site down) are asked again, too.
 
 ## e621 tag list
 
