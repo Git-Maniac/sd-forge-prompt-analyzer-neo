@@ -82,12 +82,12 @@ Every answer of Danbooru and e621 is saved in `cache/tag_cache.json`, so a tag i
 
 An answer with 0 posts (on Danbooru or on e621) is shown in the table but not kept in the cache, so that site is asked again every time (a tag that appears there later is found at once). The answer of the other site stays in the cache if it has posts. Failed questions (no internet, site down) are asked again, too.
 
-## Install
+## 📦 Installation
 
-Go to the `extensions` folder of the WebUI and run:
-
-```
-git clone https://github.com/Git-Maniac/sd-forge-prompt-analyzer-neo.git
-```
-
-Then restart the WebUI.
+1. Open Forge Neo
+2. Go to Extensions → Install from URL
+3. Paste:
+   ```
+   https://github.com/Git-Maniac/sd-forge-prompt-analyzer-neo
+   ```
+4. Click Install and reload the WebUI
