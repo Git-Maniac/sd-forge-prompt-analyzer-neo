@@ -5,6 +5,7 @@
 # posts there is a tag the model knows well. A tag with few or no posts is a guess.
 #
 # Only the tag names are sent to the two sites, nothing else (no prompt, no names, no paths).
+# Most answers about e621 come from its database export, without a request (see e621_export.py).
 # Every answer is saved in cache/tag_cache.json, so a tag is asked only once.
 # No extra packages are needed (only what comes with Python).
 
@@ -16,6 +17,8 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
+
+from prompt_analyzer_lib import e621_export
 
 # A neutral name for the requests. The sites ask for one.
 USER_AGENT = "prompt-analyzer-neo/1.0"
@@ -58,6 +61,23 @@ def set_site_url(site, url):
         url = DEFAULT_SITE_URLS[site]
 
     SITES[site] = url
+
+
+# True if the address of e621 is the default one. The database export belongs to e621.net: with another address
+# in the setting "e621 URL" the export is not used, the other site is asked online.
+def e621_is_default():
+    return SITES["e621"] == DEFAULT_SITE_URLS["e621"]
+
+
+# True if the answers for this site come from the database export
+def use_export(site):
+    return site == "e621" and e621_is_default() and e621_export.is_available()
+
+
+# True if the database export must be downloaded before the tags are looked up
+def export_needs_download(max_age_days):
+    return e621_is_default() and e621_export.is_outdated(max_age_days)
+
 
 # Tags that only Pony XL knows. They are not on any of the two sites, so they can not be looked up.
 # (They can only be tested with images.)
@@ -137,7 +157,7 @@ def set_e621_extras(value):
 
 # The number of the tag categories of the two sites (the sites send numbers, we show names)
 DANBOORU_CATEGORIES = {0: "general", 1: "artist", 3: "copyright", 4: "character", 5: "meta"}
-E621_CATEGORIES = {0: "general", 1: "artist", 3: "copyright", 4: "character", 5: "species", 6: "invalid", 7: "meta", 8: "lore"}
+E621_CATEGORIES = {0: "general", 1: "artist", 2: "contributor", 3: "copyright", 4: "character", 5: "species", 6: "invalid", 7: "meta", 8: "lore"}
 CATEGORY_NAMES = {"danbooru": DANBOORU_CATEGORIES, "e621": E621_CATEGORIES}
 
 # Saved answers of an older version have not the newer fields (category, ...). With this number
@@ -184,18 +204,22 @@ def load_cache():
     return cache
 
 
-# Deletes the cache file. Gives True if a file was deleted, False if there was none (or it could not be deleted).
+# Deletes the cache file and the database export of e621 (it is downloaded again at the next "Check tags").
+# Gives True if a file was deleted, False if there was none (or it could not be deleted).
 def reset_cache():
-    if not os.path.isfile(CACHE_FILE):
-        return False
+    deleted = False
 
-    try:
-        os.remove(CACHE_FILE)
-    except OSError as error:
-        print(f"[Prompt Analyzer] could not delete the cache: {error}")
-        return False
+    for path in (CACHE_FILE, e621_export.DATABASE_FILE):
+        if not os.path.isfile(path):
+            continue
 
-    return True
+        try:
+            os.remove(path)
+            deleted = True
+        except OSError as error:
+            print(f"[Prompt Analyzer] could not delete the cache: {error}")
+
+    return deleted
 
 
 def save_cache(cache):
@@ -279,7 +303,15 @@ def ask_both_sites(function, *arguments):
 
 
 # Gives the entry of a tag (a dictionary with "post_count", "category", ...), or None if the site does not have this tag.
+# From the database export if it is used for this site (it has no "related_tags"), else from the site.
 def get_tag_info(site, tag):
+    if use_export(site):
+        return e621_export.get_tag(tag)
+    return ask_tag_info(site, tag)
+
+
+# Like get_tag_info, but always asks the site
+def ask_tag_info(site, tag):
     # without a * in the name, "name_matches" gives only the tag itself
     answer = ask_site(make_url(site, "tags", {"search[name_matches]": tag, "limit": 20}))
 
@@ -299,6 +331,9 @@ def get_post_count(site, tag):
 
 # Gives the name that replaces this tag (an "alias"), or None.
 def get_alias(site, tag):
+    if use_export(site):
+        return e621_export.get_alias(tag)
+
     answer = ask_site(make_url(site, "tag_aliases", {"search[antecedent_name]": tag, "limit": 10}))
 
     for item in answer:
@@ -309,6 +344,9 @@ def get_alias(site, tag):
 
 # Gives the tags that this tag implies (a tag that is always added with it). The list can be empty.
 def get_implications(site, tag):
+    if use_export(site):
+        return e621_export.get_implications(tag)
+
     answer = ask_site(make_url(site, "tag_implications", {"search[antecedent_name]": tag, "limit": 20}))
 
     implied = []
@@ -322,6 +360,9 @@ def get_implications(site, tag):
 def get_post_counts(site, names):
     if not names:
         return {}
+    if use_export(site):
+        return e621_export.get_post_counts(names)
+
     answer = ask_site(make_url(site, "tags", {"search[name]": ",".join(names), "limit": 100}))
     return {entry["name"]: int(entry.get("post_count", 0)) for entry in answer if entry.get("name")}
 
@@ -330,8 +371,8 @@ def get_post_counts(site, names):
 # e621 gives no similarity (None). "posts" is the number of posts of the related tag on this site (None if not known).
 # All are kept (up to RELATED_CANDIDATES), the limits are used when the row is made (see visible_related).
 # Danbooru: an extra question (it gives the posts of the related tags, too).
-# e621: the names are already in the entry of the tag (a text like "hair 300 female 251", the number is no post count),
-# so the posts of the names come from one more question.
+# e621: the names are in the entry of the tag (a text like "hair 300 female 251", the number is no post count),
+# so the posts of the names come from the database export (or from one more question).
 def get_related(site, tag, item):
     related = []
 
@@ -346,6 +387,10 @@ def get_related(site, tag, item):
 
             related.append([related_tag["name"], entry.get("cosine_similarity", 0), related_tag.get("post_count")])
     else:
+        # the database export has no related tags, so here the site is asked for the entry of the tag
+        if use_export(site):
+            item = ask_tag_info(site, tag) or {}
+
         # the text is "name count name count ...". A tag without related tags has the text "[]" (an empty list as text),
         # which is not a tag name.
         words = str(item.get("related_tags") or "").split()
@@ -368,6 +413,9 @@ def get_related(site, tag, item):
 
 # Gives the names that are replaced by this tag (other spellings that lead to it). The list can be empty.
 def get_reverse_aliases(site, tag):
+    if use_export(site):
+        return e621_export.get_reverse_aliases(tag)[:FETCH_ALIASES]
+
     answer = ask_site(make_url(site, "tag_aliases", {"search[consequent_name]": tag, "limit": 20}))
 
     names = []
@@ -442,8 +490,9 @@ def look_up_on_site(site, tag):
             result["deprecated"] = bool(item.get("is_deprecated", False))
 
             # the extras that need a request of their own: not for e621 if the setting is off
-            # (a tag saved without them gets them when its cache entry is asked again, or after "Reset Tag Cache")
-            ask_extras = site != "e621" or e621_extras
+            # (a tag saved without them gets them when its cache entry is asked again, or after "Reset Tag Cache").
+            # With the database export they cost no request, so they are always taken.
+            ask_extras = site != "e621" or e621_extras or use_export(site)
 
             # the extras only for a tag that exists
             if ask_extras:
@@ -451,8 +500,8 @@ def look_up_on_site(site, tag):
 
             # no question for a tag that gets no related tags anyway (see visible_related): this saves a request for
             # the very common tags. If the limit is raised later, such a tag gets its related tags when its cache entry
-            # is asked again (it expires, or use "Reset Tag Cache").
-            if not related_not_wanted(result):
+            # is asked again (it expires, or use "Reset Tag Cache"). A tag without posts has no related tags either.
+            if result["posts"] > 0 and not related_not_wanted(result):
                 result["related"] = try_extra(get_related, [], site, tag, item)
             if ask_extras:
                 result["reverse_aliases"] = try_extra(get_reverse_aliases, [], site, tag)

@@ -11,7 +11,7 @@ It adds a **Prompt Analyzer** tab to the main menu of the WebUI (in front of **S
 
 1. Write the prompt and the negative prompt in txt2img or img2img as usual.
 2. Open the tab **Prompt Analyzer** and click **From txt2img** or **From img2img**: the two texts are copied into the boxes of the tab. You can also type or paste a text there. Changes in these boxes do not change txt2img or img2img. The two boxes are not saved with the defaults (**Settings -> Defaults**).
-3. Click **Check tags**. An orange bar shows "Checked x of y tags" while the tags are looked up, then "Checked x of y pairs" for the column "Posts with previous tag". **Check tags** can not be clicked while a check runs. **Stop** (only active while a check runs) ends a running check (the answers so far stay in the tables and are saved to the cache).
+3. Click **Check tags**. The first time (and when it is too old) the e621 tag list is downloaded before the check, see [e621 tag list](#e621-tag-list). An orange bar shows "Checked x of y tags" while the tags are looked up, then "Checked x of y pairs" for the column "Posts with previous tag". **Check tags** can not be clicked while a check runs. **Stop** (only active while a check runs) ends a running check (the answers so far stay in the tables and are saved to the cache).
 4. **Sort tags by** (Danbooru posts or e621 posts) sorts the tables again, without a new look up.
 5. **Save tags** (next to **Stop**; it can be clicked when no check runs and one of the tables has a row) saves both tables as two CSV files into the folder `saved_tags` of the extension (or the folder set in the settings), see below.
 
@@ -23,7 +23,7 @@ One table for the prompt and one for the negative prompt. Every tag that can app
 |---|---|
 | Tag | the tag, written like on Danbooru (`long_hair`) |
 | Danbooru posts / e621 posts | the number of posts of the tag, or of the tag that replaces it (alias) |
-| Category | `general`, `artist`, `copyright`, `character` or `meta` (e621 also `species`, `invalid`, `lore`). If the two sites differ, both are named. A tag of the category `artist` or `character` makes the model draw that artist or character. |
+| Category | `general`, `artist`, `copyright`, `character` or `meta` (e621 also `contributor`, `species`, `invalid`, `lore`). If the two sites differ, both are named. A tag of the category `artist` or `character` makes the model draw that artist or character. |
 | Aliases | the tag that replaces this tag, if the site has no tag of this name but an alias (`1girls` is replaced by `1girl`). The posts of this tag are in the columns "Danbooru posts" and "e621 posts" |
 | Reverse aliases | other spellings that lead to this tag (`1girls` leads to `1girl`) |
 | Implies | tags that are added automatically with this tag (for example `cat_ears` implies `animal_ears`) |
@@ -43,7 +43,7 @@ One table for the prompt and one for the negative prompt. Every tag that can app
 | Red | no posts on both sites |
 | none | Pony only tags and failed look ups (they say nothing about the tag) |
 
-A tag with many posts is a tag the model knows well. A tag with few or no posts is a guess. Several tags are looked up at the same time and a row appears as soon as its tag is done (the pairs come after all tags). Every tag that exists needs a few more questions (implications, related tags, reverse aliases, the pair), so a check takes a while. The sites allow only a few requests per second (e621 about 2), so the extension keeps a pause between the requests to a site; e621 is the slow one. Saved answers of an older version are asked again once.
+A tag with many posts is a tag the model knows well. A tag with few or no posts is a guess. Several tags are looked up at the same time and a row appears as soon as its tag is done (the pairs come after all tags). Every tag that exists needs a few more questions (implications, related tags, reverse aliases, the pair), so a check takes a while. The sites allow only a few requests per second (e621 about 2), so the extension keeps a pause between the requests to a site. Most answers about e621 come from the [e621 tag list](#e621-tag-list), without a request. Saved answers of an older version are asked again once.
 
 **What is read from the prompt:**
 
@@ -61,10 +61,10 @@ The button writes `<checkpoint>_<date>_<time>_prompt_tags.csv` and `<checkpoint>
 
 All settings are in **Settings -> Prompt Analyzer**:
 
-- **Danbooru URL** and **e621 URL**: the addresses of the two sites (defaults `https://danbooru.donmai.us` and `https://e621.net`). Only the address of the site is needed, the extension adds the rest by itself. An empty address or one without `http://` or `https://` uses the default. Saved answers are kept per site name, not per address: after you change an address, use **Reset Tag Cache** if the new site gives other numbers.
+- **Danbooru URL** and **e621 URL**: the addresses of the two sites (defaults `https://danbooru.donmai.us` and `https://e621.net`). Only the address of the site is needed, the extension adds the rest by itself. An empty address or one without `http://` or `https://` uses the default. Saved answers are kept per site name, not per address: after you change an address, use **Reset Tag Cache** if the new site gives other numbers. With another **e621 URL** the e621 tag list is not used and not downloaded, everything is asked at that address.
 - **Folder for "Save tags"**: default is `saved_tags`, which is the folder `saved_tags` of the extension. A full path (like `D:\lists`) is used as it is, a relative path (also with `\` or `/` at the start) starts at the extension folder, an empty field means the default. `~` at the start means your user folder (`~\lists`), and Windows variables like `%USERPROFILE%` are replaced (a variable that does not exist stays as it is). The folder is made if it does not exist. Git ignores `saved_tags` and all `*.csv` files of the extension.
-- **Tag cache expires after (days, 0 = never)**: default 30. With 0 an answer never gets too old.
-- **Ask e621 for implications and reverse aliases**: default on. e621 is the slow site (2 requests per second), and these two questions are 2 of its 3 requests per tag. Switch off to check faster; the two columns then only have the Danbooru values. A tag saved without them gets them when its cache entry is asked again (or after **Reset Tag Cache**).
+- **Tag cache expires after (days, 0 = never)**: default 30. With 0 an answer never gets too old. The same number of days counts for the e621 tag list.
+- **Ask e621 for implications and reverse aliases**: default on. Only used if the e621 tag list is not used (the download failed, or another **e621 URL**): with the list these two columns cost no request and are always filled. Without the list they are 2 of the 3 requests per tag; switch off to check faster, the two columns then only have the Danbooru values. A tag saved without them gets them when its cache entry is asked again (or after **Reset Tag Cache**).
 - **Look up "Posts with previous tag"**: default on. Switch off to save 1 or 2 requests per tag (Danbooru is slow at counting pairs). The column stays empty.
 - **Limits of the table** (they only cut the lists when they are shown, so a change works at the next **Check tags** without new questions):
     - **Longest tag (words)**: default 5 (up to 10). A longer text gets the note `looks like a sentence`.
@@ -73,14 +73,22 @@ All settings are in **Settings -> Prompt Analyzer**:
     - **Reverse aliases shown per site**: default 10 (up to 10).
     - **Related tags: lowest similarity** (Danbooru only, 0 to 1): default 0.12. A related tag below this is only a weak connection (it often appears with the tag but means something else). e621 gives no similarity.
     - **Skip related tags if the checked tag has this many posts or more**: default 100000 (0 = no limit). Such a tag is not even asked for related tags, to save a request. If you raise this value later, tags that were skipped get their related tags when their cache entry is asked again (or after **Reset Tag Cache**).
-    - **Hide related tags that have this many posts or more**: default 1000000 (0 = no limit). A related tag with this many posts or more is left out. e621 gives mostly very common tags (like `female`, `mammal` or `solo`), which say nothing. The posts of the e621 related tags are asked in one extra request per tag (Danbooru gives them already). If you set a limit later after it was 0, use **Reset Tag Cache**.
-- **Reset Tag Cache**: deletes the cache file. All tags are asked again at the next **Check tags**.
+    - **Hide related tags that have this many posts or more**: default 1000000 (0 = no limit). A related tag with this many posts or more is left out. e621 gives mostly very common tags (like `female`, `mammal` or `solo`), which say nothing. The posts of the e621 related tags come from the e621 tag list (without the list: one extra request per tag; Danbooru gives them already). If you set a limit later after it was 0, use **Reset Tag Cache**.
+- **Reset Tag Cache**: deletes the cache file and the e621 tag list. At the next **Check tags** the list is downloaded again and all tags are asked again.
 
 ## Tag cache
 
 Every answer of Danbooru and e621 is saved in `cache/tag_cache.json`, so a tag is asked only once. Each saved answer has its own time and is asked again when it is older than the days set in the settings.
 
 An answer with 0 posts (on Danbooru or on e621) is shown in the table but not kept in the cache, so that site is asked again every time (a tag that appears there later is found at once). The answer of the other site stays in the cache if it has posts. Failed questions (no internet, site down) are asked again, too.
+
+## e621 tag list
+
+e621 publishes all its tags, aliases and implications as files that are made every day ([e621.net/db_export](https://e621.net/db_export/)). **Check tags** downloads three of them by itself (`tags`, `tag_aliases` and `tag_implications`, together about 41 MB) and keeps them as a local database `cache/e621_export.sqlite` (about 31 MB). This happens at the first check and again when the list is older than **Tag cache expires after**. It takes about half a minute (depends on the internet connection and the PC), the bar shows the progress. Nothing is sent, the files are only downloaded.
+
+With the list, e621 needs at most 1 request per tag (for the related tags) instead of 3 or 4. These things are still asked online, because they are not in the files: related tags, **Posts with previous tag**, **Suggestions**, and everything about Danbooru.
+
+The e621 numbers of posts from the list are as old as the list. If the download fails, the old list is used, or e621 is asked online if there is none; the message below the check says so.
 
 ## 📦 Installation
 

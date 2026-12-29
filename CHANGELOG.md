@@ -6,6 +6,7 @@
 - "Prompt Analyzer" is now a tab of the main menu (in front of "Settings"), no longer a tab of the Extra Networks area. It has its own boxes for the prompt and the negative prompt; "From txt2img" and "From img2img" copy the texts into them. The two prompts are not saved with the defaults (Settings -> Defaults).
 
 ### Added
+- "Check tags" downloads the tag list of e621 (tags, aliases, implications) from its database export and keeps it as `cache/e621_export.sqlite`, again when it is older than "Tag cache expires after". e621 then needs at most 1 request per tag instead of 3 or 4. Related tags, the pairs, the suggestions and Danbooru are still asked online. "Reset Tag Cache" deletes the list, too.
 - Button "Save tags" next to "Stop" (active when no check runs and a table has a row): saves both tag tables as two CSV files (semicolon) into the folder `saved_tags`, named after the checkpoint, date and time.
 - Setting "Folder for 'Save tags'" (full path, or relative to the extension folder; `~` and `%NAME%` variables work).
 - Tab "Prompt Analyzer" with the button "Check tags" (see README).
@@ -47,6 +48,7 @@
 - The tag tables: a column is only as wide as its content (`style.css`), an almost empty column like "Suggestions" is not wide any more.
 
 ### Fixed
+- Column "Category" was empty for e621 tags of the category `contributor` (for example 3D modelers).
 - "Sort tags by" gave an `IndexError` when a table was empty.
 - Column "Related tags" showed `e621: []` for a tag without related tags (e621 gives the text `[]` for it, which was read as a tag name).
 

@@ -9,6 +9,7 @@
 # The work is done by the files in the folder prompt_analyzer_lib:
 #   prompt_draw.py   opens the {a|b|c} choices and finds the tags
 #   tag_lookup.py    asks Danbooru and e621
+#   e621_export.py   downloads the tag list of e621
 #   save_tags.py    writes the tables as CSV files
 # This file only builds the tab and connects the buttons. It does not change the generation.
 
@@ -16,7 +17,7 @@ import html
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
 import gradio as gr
-from prompt_analyzer_lib import prompt_draw, save_tags, tag_lookup
+from prompt_analyzer_lib import e621_export, prompt_draw, save_tags, tag_lookup
 
 from modules import script_callbacks, shared
 
@@ -139,10 +140,17 @@ def make_outputs(warning, text, rows, sort_by, running):
     return warning + text, prompt_table, negative_table, check_button, stop_button, save_button
 
 
+# The text for the end message if the tag list of e621 could not be downloaded
+def make_export_problem(error):
+    fallback = "the old list was used" if e621_export.is_available() else "e621 was asked online"
+    return f" The e621 tag list could not be downloaded ({error}), {fallback}."
+
+
 # This is a generator: every "yield" updates the page, so the bar and the tables fill up while the tags are looked up.
 #
 # Only THIS function (one thread) writes to the cache. The worker threads only read it and give back their answers,
-# so the cache can not get mixed up. The check has two steps:
+# so the cache can not get mixed up. Before the check, the tag list of e621 is downloaded if it is missing or too old.
+# The check has two steps:
 #   1. every tag is looked up (several at the same time); a row appears as soon as its tag is done
 #   2. the pairs "tag + the tag before it" are looked up (this needs the answers of both tags, so it comes second)
 def check_tags_clicked(prompt, negative, sort_by):
@@ -186,6 +194,16 @@ def check_tags_clicked(prompt, negative, sort_by):
     apply_limits()
     apply_e621_extras()
     results_by_tag = {}
+
+    # the tag list of e621 (only if there are tags to look up). If it fails, the check goes on without a new list.
+    export_problem = ""
+    if lookup_tags and tag_lookup.export_needs_download(max_age_days):
+        try:
+            for step, steps, text in e621_export.update(tag_lookup.USER_AGENT):
+                yield make_outputs(warning, make_progress_bar(step, steps, text), rows, sort_by, running=True)
+        except Exception as error:
+            print(f"[Prompt Analyzer] could not download the e621 tag list: {error}")
+            export_problem = make_export_problem(error)
 
     pool = ThreadPoolExecutor(max_workers=tag_lookup.MAX_PARALLEL_TAGS)
     try:
@@ -246,6 +264,8 @@ def check_tags_clicked(prompt, negative, sort_by):
 
     message = f"Done: {len(prompt_tags)} tags in the prompt, {len(negative_tags)} in the negative prompt "
     message += "(all choices, each tag once)."
+    # the error text can have characters like "<", so it is escaped
+    message += html.escape(export_problem)
     yield make_outputs(warning, message, rows, sort_by, running=False)
 
 

@@ -51,7 +51,8 @@ def on_ui_settings():
         ),
     )
 
-    # After this many days a saved Danbooru / e621 answer is asked again (0 = never).
+    # After this many days a saved Danbooru / e621 answer is asked again and the tag list of e621 is downloaded again
+    # (0 = never).
     # The default is written in tag_lookup.py only.
     shared.opts.add_option(
         "prompt_analyzer_cache_days",
@@ -61,7 +62,7 @@ def on_ui_settings():
             gr.Slider,
             {"minimum": 0, "maximum": CACHE_DAYS_MAX, "step": 1},
             section=section,
-        ),
+        ).info("also for the e621 tag list that is downloaded at \"Check tags\""),
     )
 
     # The pair numbers need 1 or 2 extra questions for every tag (Danbooru is slow at this), so they can be switched off.
@@ -75,7 +76,8 @@ def on_ui_settings():
         ),
     )
 
-    # e621 allows only about 2 requests per second, so its two extra questions make the check slow.
+    # e621 allows only about 2 requests per second, so its two extra questions make the check slow. They are only
+    # asked if the tag list of e621 is not used (download failed, or another "e621 URL").
     # The default is written in tag_lookup.py only.
     shared.opts.add_option(
         "prompt_analyzer_e621_extras",
@@ -83,7 +85,7 @@ def on_ui_settings():
             tag_lookup.E621_EXTRAS_DEFAULT,
             "Ask e621 for implications and reverse aliases (switch off to check faster)",
             section=section,
-        ).info(CACHE_HINT),
+        ).info("only if the e621 tag list is not used (failed download or another e621 URL). " + CACHE_HINT),
     )
 
     # The limits of the table. The defaults are written in tag_lookup.py only (DEFAULT_LIMITS).
@@ -119,7 +121,7 @@ def on_ui_settings():
     shared.opts.add_option(RESET_KEY, reset_option)
 
 
-# The button was clicked: delete the cache file and tell the user
+# The button was clicked: delete the cache file and the e621 tag list, and tell the user
 def reset_cache_clicked():
     if tag_lookup.reset_cache():
         gr.Info("Prompt Analyzer: the tag cache was deleted.")
