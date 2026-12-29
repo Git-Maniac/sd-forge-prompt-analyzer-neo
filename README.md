@@ -86,7 +86,7 @@ An answer with 0 posts (on Danbooru or on e621) is shown in the table but not ke
 
 1. Open Forge Neo
 2. Go to Extensions → Install from URL
-3. Paste:
+3. GitHub Repository URL -> Paste this:
    ```
    https://github.com/Git-Maniac/sd-forge-prompt-analyzer-neo
    ```
