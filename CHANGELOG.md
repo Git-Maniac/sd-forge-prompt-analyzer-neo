@@ -6,6 +6,7 @@
 - "Prompt Analyzer" is now a tab of the main menu (in front of "Settings"), no longer a tab of the Extra Networks area. It has its own boxes for the prompt and the negative prompt; "From txt2img" and "From img2img" copy the texts into them. The two prompts are not saved with the defaults (Settings -> Defaults).
 
 ### Added
+- Setting "e621 Export URL": the folder with the database export files of e621 (default `https://static1.e621.net/data/db_export`).
 - "Check tags" downloads the tag list of e621 (tags, aliases, implications) from its database export and keeps it as `cache/e621_export.sqlite`, again when it is older than "Tag cache expires after". e621 then needs at most 1 request per tag instead of 3 or 4. Related tags, the pairs, the suggestions and Danbooru are still asked online. "Reset Tag Cache" deletes the list, too.
 - Button "Save tags" next to "Stop" (active when no check runs and a table has a row): saves both tag tables as two CSV files (semicolon) into the folder `saved_tags`, named after the checkpoint, date and time.
 - Setting "Folder for 'Save tags'" (full path, or relative to the extension folder; `~` and `%NAME%` variables work).
@@ -18,7 +19,7 @@
 - Button "Reset Tag Cache": narrow width (`style.css`).
 - Button "Reset Tag Cache": some space above it (`style.css`).
 - README: describes the sorting and the tag cache (expiry and reset).
-- Settings "Danbooru URL" and "e621 URL": the two addresses can be changed (defaults `https://danbooru.donmai.us` and `https://e621.net`). An empty address or one without `http://` or `https://` uses the default.
+- Settings "Danbooru Tags URL" and "e621 Tags URL": the two addresses can be changed (defaults `https://danbooru.donmai.us` and `https://e621.net`). An empty address or one without `http://` or `https://` uses the default.
 - README: new sections "How to use" and "Settings", the columns of both tables are explained.
 - "Check tags" shows a bar while the tags are looked up (orange, "Checked x of y tags") and fills the tables step by step. "Stop" (only active while a check runs) ends the check and keeps the rows found so far.
 - The rows of the tag tables are colored: green (posts on both sites), yellow (no posts on one site), red (no posts on both sites). Pony only tags and failed look ups get no color.
@@ -34,7 +35,7 @@
 - "Check tags" can not be clicked while a check runs, and the bar names the tag that was checked last.
 
 ### Changed
-- Several tags (4) are looked up at the same time, and Danbooru and e621 are asked at the same time. A pause between the requests to one site keeps the rate limits (Danbooru 0.15 s, e621 0.6 s). Only the page writes to the cache, the worker threads only read it. The tables fill as tags are done; the pairs ("Posts with previous tag") come in a second step.
+- Danbooru and e621 are asked at the same time, the tags one after the other. A pause between the requests to one site keeps the rate limits (Danbooru 0.25 s, e621 0.6 s). The tables fill as tags are done; the pairs ("Posts with previous tag") come in a second step.
 - All choices of `{a|b|c}` are opened, no random draws any more: `{red|blue} hair` gives `red_hair` and `blue_hair`, `bold{|er|ing}` gives `bold`, `bolder` and `bolding`. Every piece between two commas is opened for itself (at most 500 variants). The slider "Number of draws" is removed.
 - Saved answers get a version number. Answers of an older version are asked again once, because they have not the new fields.
 - The note of a Pony only tag is shorter ("Pony XL tag, not on the sites").

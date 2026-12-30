@@ -16,8 +16,12 @@ import time
 import urllib.request
 from pathlib import Path
 
-# The folder of the export files. The only place where the address is written.
-EXPORT_URL = "https://static1.e621.net/data/db_export"
+# The folder of the export files. It is the default of the setting "e621 Export URL". The only place where the
+# address is written.
+DEFAULT_EXPORT_URL = "https://static1.e621.net/data/db_export"
+
+# The address that is used now. It starts as the default, set_export_url() changes it.
+export_url = DEFAULT_EXPORT_URL
 
 # The local database, next to the tag cache
 EXTENSION_FOLDER = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -56,6 +60,22 @@ ROWS_PER_BLOCK = 100000
 # ---------------------------------------------------------------------------
 # Download
 # ---------------------------------------------------------------------------
+
+# Sets the address of the export (from the settings). An empty address, or one that does not start
+# with http:// or https://, is not used: the default address is taken instead.
+def set_export_url(url):
+    global export_url
+    url = str(url or "").strip().rstrip("/")
+
+    if not url.lower().startswith(("http://", "https://")):
+        url = DEFAULT_EXPORT_URL
+
+    export_url = url
+
+
+# True if the address of the export is the default one
+def url_is_default():
+    return export_url == DEFAULT_EXPORT_URL
 
 # True if the database is there
 def is_available():
@@ -135,7 +155,7 @@ def update(user_agent):
             step += 1
             yield step, steps, f"Downloading the e621 tag list: {table}.csv.gz ..."
             path = os.path.join(folder, f"{table}.csv.gz")
-            for megabytes in download_file(f"{EXPORT_URL}/{table}.csv.gz", path, user_agent):
+            for megabytes in download_file(f"{export_url}/{table}.csv.gz", path, user_agent):
                 yield step, steps, f"Downloading the e621 tag list: {table}.csv.gz, {megabytes} MB"
 
         new_database = os.path.join(folder, "e621_export.sqlite")
@@ -155,8 +175,8 @@ def update(user_agent):
 # Questions to the database
 # ---------------------------------------------------------------------------
 
-# Runs one question and gives the rows. Every question opens its own connection, because the tags are looked up
-# in several threads at the same time. "mode=ro" only reads: a missing file is an error and no empty file is made.
+# Runs one question and gives the rows. Every question opens its own connection, because the questions come from
+# different threads. "mode=ro" only reads: a missing file is an error and no empty file is made.
 def ask(question, values):
     address = Path(DATABASE_FILE).as_uri() + "?mode=ro"
 

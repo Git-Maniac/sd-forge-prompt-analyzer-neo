@@ -1,7 +1,7 @@
 # The settings of this extension (Settings -> Prompt Analyzer).
 
 import gradio as gr
-from prompt_analyzer_lib import save_tags, tag_lookup
+from prompt_analyzer_lib import e621_export, save_tags, tag_lookup
 
 from modules import script_callbacks, shared
 
@@ -17,7 +17,7 @@ RESET_ELEM_ID = "setting_" + RESET_KEY
 RESET_TEXT = "Reset Tag Cache"
 
 
-# The small gray text under a setting. These two settings decide which questions are asked, so a tag that is already
+# The small gray text under a setting. These settings decide where and what is asked, so a tag that is already
 # in the cache keeps its old answer. The text is written here, only once.
 CACHE_HINT = 'After change press "Reset Tag Cache" below'
 
@@ -36,11 +36,16 @@ def on_ui_settings():
     # The addresses of the two sites (for example to use a mirror). The defaults are written in tag_lookup.py only.
     shared.opts.add_option(
         "prompt_analyzer_danbooru_url",
-        shared.OptionInfo(tag_lookup.DEFAULT_SITE_URLS["danbooru"], "Danbooru URL", section=section),
+        shared.OptionInfo(tag_lookup.DEFAULT_SITE_URLS["danbooru"], "Danbooru Tags URL", section=section),
     )
     shared.opts.add_option(
         "prompt_analyzer_e621_url",
-        shared.OptionInfo(tag_lookup.DEFAULT_SITE_URLS["e621"], "e621 URL", section=section),
+        shared.OptionInfo(tag_lookup.DEFAULT_SITE_URLS["e621"], "e621 Tags URL", section=section),
+    )
+    # The folder with the export files of e621. The default is written in e621_export.py only.
+    shared.opts.add_option(
+        "prompt_analyzer_e621_export_url",
+        shared.OptionInfo(e621_export.DEFAULT_EXPORT_URL, "e621 Export URL", section=section).info(CACHE_HINT),
     )
 
     # The folder of the button "Save tags". The default is written in save_tags.py only.
@@ -77,7 +82,8 @@ def on_ui_settings():
     )
 
     # e621 allows only about 2 requests per second, so its two extra questions make the check slow. They are only
-    # asked if the tag list of e621 is not used (download failed, or another "e621 URL").
+    # asked if the tag list of e621 is not used (download failed, or another "e621 Tags URL" with the default
+    # "e621 Export URL").
     # The default is written in tag_lookup.py only.
     shared.opts.add_option(
         "prompt_analyzer_e621_extras",
@@ -85,7 +91,7 @@ def on_ui_settings():
             tag_lookup.E621_EXTRAS_DEFAULT,
             "Ask e621 for implications and reverse aliases (switch off to check faster)",
             section=section,
-        ).info("only if the e621 tag list is not used (failed download or another e621 URL). " + CACHE_HINT),
+        ).info("only if the e621 tag list is not used (failed download, or another e621 Tags URL with the default Export URL). " + CACHE_HINT),
     )
 
     # The limits of the table. The defaults are written in tag_lookup.py only (DEFAULT_LIMITS).

@@ -14,7 +14,6 @@
 # This file only builds the tab and connects the buttons. It does not change the generation.
 
 import html
-from concurrent.futures import ThreadPoolExecutor, as_completed
 
 import gradio as gr
 from prompt_analyzer_lib import e621_export, prompt_draw, save_tags, tag_lookup
@@ -48,11 +47,12 @@ def read_pair_column():
     return bool(getattr(shared.opts, "prompt_analyzer_pair_column", tag_lookup.PAIR_COLUMN_DEFAULT))
 
 
-# Takes the two addresses from the settings (so a changed address is used at the next "Check tags")
+# Takes the three addresses from the settings (so a changed address is used at the next "Check tags")
 def apply_site_urls():
     for site in tag_lookup.DEFAULT_SITE_URLS:
         url = getattr(shared.opts, f"prompt_analyzer_{site}_url", "")
         tag_lookup.set_site_url(site, url)
+    e621_export.set_export_url(getattr(shared.opts, "prompt_analyzer_e621_export_url", ""))
 
 
 # Takes the limits from the settings (so a changed limit is used at the next "Check tags")
@@ -148,10 +148,11 @@ def make_export_problem(error):
 
 # This is a generator: every "yield" updates the page, so the bar and the tables fill up while the tags are looked up.
 #
-# Only THIS function (one thread) writes to the cache. The worker threads only read it and give back their answers,
-# so the cache can not get mixed up. Before the check, the tag list of e621 is downloaded if it is missing or too old.
+# Only THIS function writes to the cache. The tags are looked up one after the other (both sites at the same time):
+# more tags at once were not faster, because Danbooru then refuses requests.
+# Before the check, the tag list of e621 is downloaded if it is missing or too old.
 # The check has two steps:
-#   1. every tag is looked up (several at the same time); a row appears as soon as its tag is done
+#   1. every tag is looked up; a row appears as soon as its tag is done
 #   2. the pairs "tag + the tag before it" are looked up (this needs the answers of both tags, so it comes second)
 def check_tags_clicked(prompt, negative, sort_by):
     prompt_tags, prompt_partners = prompt_draw.collect_tags_with_partners(prompt)
@@ -205,14 +206,10 @@ def check_tags_clicked(prompt, negative, sort_by):
             print(f"[Prompt Analyzer] could not download the e621 tag list: {error}")
             export_problem = make_export_problem(error)
 
-    pool = ThreadPoolExecutor(max_workers=tag_lookup.MAX_PARALLEL_TAGS)
     try:
         # step 1: the tags
-        futures = {pool.submit(tag_lookup.look_up_tag, cache, tag, max_age_days): tag for tag in lookup_tags}
-
-        for future in as_completed(futures):
-            tag = futures[future]
-            results = future.result()
+        for tag in lookup_tags:
+            results = tag_lookup.look_up_tag(cache, tag, max_age_days)
             results_by_tag[tag] = results
             tag_lookup.store_results(cache, tag, results)
 
@@ -238,28 +235,22 @@ def check_tags_clicked(prompt, negative, sort_by):
                     if partner:
                         pairs.setdefault((tag, partner), []).append(list_name)
 
-        pair_futures = {}
-        for tag, partner in pairs:
-            pair_futures[pool.submit(tag_lookup.look_up_pair, cache, tag, partner, results_by_tag, max_age_days)] = (tag, partner)
-
         pairs_done = 0
-        for future in as_completed(pair_futures):
-            tag, partner = pair_futures[future]
-            combinations, new_entries = future.result()
+        for (tag, partner), list_names in pairs.items():
+            combinations, new_entries = tag_lookup.look_up_pair(cache, tag, partner, results_by_tag, max_age_days)
             cache.update(new_entries)
 
             # the row again, now with the pair (a Pony tag is not in results_by_tag and keeps its row)
             if tag in results_by_tag:
                 results = results_by_tag[tag]
-                for list_name in pairs[(tag, partner)]:
+                for list_name in list_names:
                     rows[list_name][tag] = tag_lookup.make_row(tag, results["danbooru"], results["e621"], partner, combinations)
 
             pairs_done += 1
             bar = make_progress_bar(pairs_done, len(pairs), f"Checked {pairs_done} of {len(pairs)} pairs: {partner} + {tag}")
             yield make_outputs(warning, bar, rows, sort_by, running=True)
     finally:
-        # also after "Stop": the waiting tags are not started, the running ones end by themselves (they write nothing)
-        pool.shutdown(wait=False, cancel_futures=True)
+        # also after "Stop": the answers so far are kept
         tag_lookup.save_cache(cache)
 
     message = f"Done: {len(prompt_tags)} tags in the prompt, {len(negative_tags)} in the negative prompt "

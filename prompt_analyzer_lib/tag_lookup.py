@@ -23,15 +23,11 @@ from prompt_analyzer_lib import e621_export
 # A neutral name for the requests. The sites ask for one.
 USER_AGENT = "prompt-analyzer-neo/1.0"
 
-# The shortest time in seconds between the starts of two requests to the same site (the sites have rate limits:
-# e621 allows about 2 requests per second, Danbooru about 10). Several tags are asked at the same time, so all
-# requests to one site go through wait_for_turn(), which keeps this distance for all of them together.
-# The two sites are independent, so each one has its own value.
-REQUEST_INTERVAL = {"danbooru": 0.15, "e621": 0.6}
-
-# How many tags are looked up at the same time. The rate limit above is kept anyway, so this only makes sure
-# that the waiting time of one tag is used for the next tags.
-MAX_PARALLEL_TAGS = 4
+# The shortest time in seconds between the starts of two requests to the same site (the sites have rate limits).
+# e621 allows about 2 requests per second. Danbooru is said to allow about 10, but it already refused requests
+# ("429 Too Many Requests") with 0.15 seconds, and after that the waiting is long. All requests to one site go
+# through wait_for_turn(). The two sites are independent, so each one has its own value.
+REQUEST_INTERVAL = {"danbooru": 0.25, "e621": 0.6}
 
 # After how many days a saved answer is asked again (the post counts change slowly).
 # This is the default of the setting "Tag cache expires after (days)". The only place where the number is written.
@@ -41,7 +37,7 @@ CACHE_DAYS_DEFAULT = 30
 # The only place where the default is written.
 PAIR_COLUMN_DEFAULT = True
 
-# The addresses of the two sites. They are the defaults of the settings "Danbooru URL" and "e621 URL".
+# The addresses of the two sites. They are the defaults of the settings "Danbooru Tags URL" and "e621 Tags URL".
 # The only place where the addresses are written.
 DEFAULT_SITE_URLS = {
     "danbooru": "https://danbooru.donmai.us",
@@ -63,20 +59,20 @@ def set_site_url(site, url):
     SITES[site] = url
 
 
-# True if the address of e621 is the default one. The database export belongs to e621.net: with another address
-# in the setting "e621 URL" the export is not used, the other site is asked online.
-def e621_is_default():
-    return SITES["e621"] == DEFAULT_SITE_URLS["e621"]
+# True if the database export can be used for the e621 that is set. The default export belongs to e621.net: with
+# another "e621 Tags URL" it is only used if the "e621 Export URL" was changed too (then it belongs to the other site).
+def export_fits_e621():
+    return SITES["e621"] == DEFAULT_SITE_URLS["e621"] or not e621_export.url_is_default()
 
 
 # True if the answers for this site come from the database export
 def use_export(site):
-    return site == "e621" and e621_is_default() and e621_export.is_available()
+    return site == "e621" and export_fits_e621() and e621_export.is_available()
 
 
 # True if the database export must be downloaded before the tags are looked up
 def export_needs_download(max_age_days):
-    return e621_is_default() and e621_export.is_outdated(max_age_days)
+    return export_fits_e621() and e621_export.is_outdated(max_age_days)
 
 
 # Tags that only Pony XL knows. They are not on any of the two sites, so they can not be looked up.
@@ -241,7 +237,7 @@ request_lock = threading.Lock()
 
 
 # Waits until it is the turn of the caller for a request to this site. Every caller gets its own place in line,
-# so also with many tags at the same time the requests to a site keep the distance REQUEST_INTERVAL.
+# so the requests to a site keep the distance REQUEST_INTERVAL, also if two checks run (two browser tabs).
 def wait_for_turn(site):
     # the place in line is taken inside the lock, the waiting is done outside (so the others can take their place)
     with request_lock:
@@ -573,7 +569,7 @@ def look_up_combination(site, tag, partner):
 # (combinations, new_entries). "combinations" is {"danbooru": answer, "e621": answer}.
 # A site is only asked if it has both tags with posts. "results_by_tag" has the answers of all tags of this check
 # ({tag: {"danbooru": result, "e621": result}}), so the partner is known without the cache.
-# This function does NOT write to the cache (it runs in a thread): the caller puts "new_entries" into the cache.
+# This function does NOT write to the cache: the caller puts "new_entries" into the cache.
 # The two tags are sorted for the key, so "a + b" and "b + a" are one entry.
 def look_up_pair(cache, tag, partner, results_by_tag, max_age_days):
     combinations = {}
@@ -652,8 +648,8 @@ def get_result(cache, site, tag, max_age_days):
 
 
 # Looks up one tag on both sites (at the same time) and, if it has no posts on both sites, asks for suggestions.
-# Gives {"danbooru": result, "e621": result}. Runs in a thread, so it only READS the cache. The caller puts the answers
-# into the cache with store_results. (Only one thread, the one of the page, writes to the cache, so nothing gets mixed up.)
+# Gives {"danbooru": result, "e621": result}. The two sites are asked in two threads, which only READ the cache.
+# The caller puts the answers into the cache with store_results (so nothing gets mixed up).
 def look_up_tag(cache, tag, max_age_days):
     results = ask_both_sites(lambda site: get_result(cache, site, tag, max_age_days))
 
@@ -663,7 +659,7 @@ def look_up_tag(cache, tag, max_age_days):
 
 
 # Puts the answers of one tag into the cache. An answer with 0 posts is shown in the table, but not kept
-# (see drop_zero_posts). Only the page (one thread) calls this.
+# (see drop_zero_posts). Only the page calls this.
 def store_results(cache, tag, results):
     for site in SITES:
         cache[f"{site}:{tag}"] = results[site]
